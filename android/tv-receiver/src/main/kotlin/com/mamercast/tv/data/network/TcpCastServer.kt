@@ -51,7 +51,8 @@ class TcpCastServer(
                 } catch (_: Exception) {
                     break
                 }
-                handleClient(PacketChannel(socket, readBufferBytes = 256 * 1024, writeBufferBytes = 64 * 1024), listener)
+                runCatching { socket.receiveBufferSize = 512 * 1024 }
+                handleClient(PacketChannel(socket, readBufferBytes = 512 * 1024, writeBufferBytes = 64 * 1024), listener)
             }
         }
     }
@@ -77,8 +78,8 @@ class TcpCastServer(
                             platform = "android-tv",
                             deviceName = deviceName,
                             capabilities = Capabilities(
-                                videoCodecs = listOf(ProtocolConstants.CODEC_H264),
-                                audio = false,
+                                videoCodecs = listOf(ProtocolConstants.CODEC_H264, ProtocolConstants.CODEC_HEVC),
+                                audio = true,
                             ),
                         )
                         channel.writeJson(PacketType.HELLO, reply)
@@ -117,6 +118,7 @@ class TcpCastServer(
                                 )
                             }
                             ControlPayload.ACTION_STOP -> break
+                            else -> listener.onControlMessage(ctrl)
                         }
                     }
                 }
@@ -131,13 +133,17 @@ class TcpCastServer(
         }
     }
 
-    override fun requestKeyframe() {
+    override fun sendControl(control: ControlPayload) {
         val channel = activeChannel ?: return
         scope.launch(Dispatchers.IO) {
             runCatching {
-                channel.writeJson(PacketType.CONTROL, ControlPayload.requestKeyframe())
+                channel.writeJson(PacketType.CONTROL, control)
             }
         }
+    }
+
+    override fun requestKeyframe() {
+        sendControl(ControlPayload.requestKeyframe())
     }
 
     override fun stop() {

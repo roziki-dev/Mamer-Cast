@@ -17,6 +17,7 @@ class TvListAdapter(
     private var items: List<DiscoveredTv> = emptyList()
     private var activeTargetName: String? = null
     private var isSessionActive: Boolean = false
+    private var lastClickTimeMs: Long = 0L
 
     fun submitList(newItems: List<DiscoveredTv>) {
         items = newItems
@@ -53,12 +54,12 @@ class TvListAdapter(
                 holder.itemView.alpha = 0.78f
                 holder.badge.text = "Connected"
                 holder.badge.setBackgroundResource(R.drawable.bg_pill_cyan)
-                holder.badge.setTextColor(Color.parseColor("#38BDF8"))
+                holder.badge.setTextColor(Color.parseColor("#00CEC9"))
             } else {
                 holder.itemView.alpha = 0.42f
                 holder.badge.text = "Ready"
                 holder.badge.setBackgroundResource(R.drawable.bg_pill_ready)
-                holder.badge.setTextColor(Color.parseColor("#34D399"))
+                holder.badge.setTextColor(Color.parseColor("#00B894"))
             }
         } else {
             holder.itemView.isEnabled = true
@@ -67,8 +68,13 @@ class TvListAdapter(
             holder.chevron.visibility = View.VISIBLE
             holder.badge.text = "Ready"
             holder.badge.setBackgroundResource(R.drawable.bg_pill_ready)
-            holder.badge.setTextColor(Color.parseColor("#34D399"))
-            holder.itemView.setOnClickListener { onClick(item) }
+            holder.badge.setTextColor(Color.parseColor("#00B894"))
+            holder.itemView.setOnClickListener {
+                val now = System.currentTimeMillis()
+                if (now - lastClickTimeMs < CLICK_DEBOUNCE_MS) return@setOnClickListener
+                lastClickTimeMs = now
+                onClick(item)
+            }
         }
     }
 
@@ -79,5 +85,9 @@ class TvListAdapter(
         val address: TextView = view.findViewById(R.id.tvItemAddress)
         val badge: TextView = view.findViewById(R.id.tvItemBadge)
         val chevron: ImageView = view.findViewById(R.id.ivItemChevron)
+    }
+
+    companion object {
+        private const val CLICK_DEBOUNCE_MS = 1_000L
     }
 }

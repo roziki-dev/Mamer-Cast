@@ -2,6 +2,7 @@ package com.mamercast.tv.domain.port
 
 import android.view.Surface
 import com.mamercast.protocol.AudioConfigPayload
+import com.mamercast.protocol.ControlPayload
 import com.mamercast.protocol.VideoConfigPayload
 
 interface VideoSurfaceDecoder {
@@ -29,12 +30,14 @@ interface CastServerListener {
     fun onVideoFrame(data: ByteArray, ptsUs: Long, flags: Int)
     fun onAudioConfig(config: AudioConfigPayload)
     fun onAudioFrame(data: ByteArray, ptsUs: Long, flags: Int)
+    fun onControlMessage(control: ControlPayload)
     fun onFpsMeasured(fps: Int)
     fun onClientDisconnected(reason: String)
 }
 
 interface CastServerSource {
     fun start(listener: CastServerListener)
+    fun sendControl(control: ControlPayload)
     fun requestKeyframe()
     fun stop()
 }

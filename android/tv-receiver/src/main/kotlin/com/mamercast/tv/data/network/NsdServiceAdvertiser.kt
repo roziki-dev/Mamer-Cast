@@ -21,7 +21,7 @@ class NsdServiceAdvertiser(context: Context) : ServiceAdvertiser {
             this.port = port
             setAttribute("v", ProtocolConstants.PROTOCOL_VERSION.toString())
             setAttribute("name", serviceName)
-            setAttribute("codecs", ProtocolConstants.CODEC_H264)
+            setAttribute("codecs", "${ProtocolConstants.CODEC_H264},${ProtocolConstants.CODEC_HEVC}")
             setAttribute("w", width.toString())
             setAttribute("h", height.toString())
         }

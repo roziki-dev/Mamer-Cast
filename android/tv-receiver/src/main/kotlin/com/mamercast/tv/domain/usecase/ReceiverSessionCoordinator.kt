@@ -3,6 +3,7 @@ package com.mamercast.tv.domain.usecase
 import android.view.Surface
 import com.mamercast.protocol.AudioConfigPayload
 import com.mamercast.protocol.CastQrPayload
+import com.mamercast.protocol.ControlPayload
 import com.mamercast.protocol.VideoConfigPayload
 import com.mamercast.tv.domain.model.ReceiverState
 import com.mamercast.tv.domain.port.AudioOutputSink
@@ -124,6 +125,8 @@ class ReceiverSessionCoordinator(
     override fun onAudioFrame(data: ByteArray, ptsUs: Long, flags: Int) {
         audioSink?.writeAudioFrame(data, ptsUs, flags)
     }
+
+    override fun onControlMessage(control: ControlPayload) = Unit
 
     override fun onFpsMeasured(fps: Int) {
         val current = _state.value

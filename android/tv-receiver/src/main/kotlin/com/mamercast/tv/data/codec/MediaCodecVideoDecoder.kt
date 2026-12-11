@@ -9,14 +9,21 @@ import com.mamercast.protocol.PacketFlags
 import com.mamercast.protocol.ProtocolConstants
 import com.mamercast.protocol.VideoConfigPayload
 import com.mamercast.tv.domain.port.VideoSurfaceDecoder
+import java.util.concurrent.atomic.AtomicBoolean
 
+/**
+ * Hardware MediaCodec surface decoder with a dedicated output render thread
+ * decoupled from TCP packet reading for smooth, stutter-free playback.
+ */
 class MediaCodecVideoDecoder : VideoSurfaceDecoder {
+    @Volatile
     private var codec: MediaCodec? = null
-    private val bufferInfo = MediaCodec.BufferInfo()
-    private val lock = Any()
+    private val running = AtomicBoolean(false)
+    private var renderThread: Thread? = null
+    private val lifecycleLock = Any()
 
     override fun configure(config: VideoConfigPayload, surface: Surface) {
-        synchronized(lock) {
+        synchronized(lifecycleLock) {
             releaseInternal()
 
             val mime = when (config.codec.lowercase()) {
@@ -26,6 +33,7 @@ class MediaCodecVideoDecoder : VideoSurfaceDecoder {
 
             val format = MediaFormat.createVideoFormat(mime, config.width, config.height).apply {
                 setInteger(MediaFormat.KEY_PRIORITY, 0)
+                setInteger(MediaFormat.KEY_OPERATING_RATE, config.fps.coerceAtLeast(30))
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
                 }
@@ -33,10 +41,17 @@ class MediaCodecVideoDecoder : VideoSurfaceDecoder {
 
             try {
                 val decoder = MediaCodec.createDecoderByType(mime)
-                decoder.configure(format, surface, null, 0)
+                try {
+                    decoder.configure(format, surface, null, 0)
+                } catch (_: Exception) {
+                    format.removeKey(MediaFormat.KEY_OPERATING_RATE)
+                    decoder.configure(format, surface, null, 0)
+                }
                 decoder.start()
                 codec = decoder
-                Log.i(TAG, "Decoder started: $mime ${config.width}x${config.height}")
+                running.set(true)
+                startRenderLoop(decoder)
+                Log.i(TAG, "Decoder started (async render thread): $mime ${config.width}x${config.height}")
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to configure MediaCodec decoder", e)
                 releaseInternal()
@@ -45,63 +60,80 @@ class MediaCodecVideoDecoder : VideoSurfaceDecoder {
     }
 
     override fun decodeFrame(data: ByteArray, ptsUs: Long, flags: Int) {
-        synchronized(lock) {
-            val decoder = codec ?: return
-            try {
-                val inputIndex = decoder.dequeueInputBuffer(INPUT_TIMEOUT_US)
-                if (inputIndex >= 0) {
-                    val inputBuffer = decoder.getInputBuffer(inputIndex)
-                    if (inputBuffer != null) {
-                        inputBuffer.clear()
-                        inputBuffer.put(data)
-                        var codecFlags = 0
-                        if (PacketFlags.has(flags, PacketFlags.CODEC_CONFIG)) {
-                            codecFlags = codecFlags or MediaCodec.BUFFER_FLAG_CODEC_CONFIG
-                        }
-                        if (PacketFlags.has(flags, PacketFlags.KEYFRAME)) {
-                            codecFlags = codecFlags or MediaCodec.BUFFER_FLAG_KEY_FRAME
-                        }
-                        if (PacketFlags.has(flags, PacketFlags.END_OF_STREAM)) {
-                            codecFlags = codecFlags or MediaCodec.BUFFER_FLAG_END_OF_STREAM
-                        }
-                        decoder.queueInputBuffer(inputIndex, 0, data.size, ptsUs, codecFlags)
-                    }
+        val decoder = codec ?: return
+        if (!running.get()) return
+        try {
+            val inputIndex = decoder.dequeueInputBuffer(INPUT_TIMEOUT_US)
+            if (inputIndex >= 0) {
+                val inputBuffer = decoder.getInputBuffer(inputIndex) ?: return
+                inputBuffer.clear()
+                inputBuffer.put(data)
+                var codecFlags = 0
+                if (PacketFlags.has(flags, PacketFlags.CODEC_CONFIG)) {
+                    codecFlags = codecFlags or MediaCodec.BUFFER_FLAG_CODEC_CONFIG
                 }
-                drainOutput(decoder)
-            } catch (e: Exception) {
-                Log.w(TAG, "Decoder error: ${e.message}")
+                if (PacketFlags.has(flags, PacketFlags.KEYFRAME)) {
+                    codecFlags = codecFlags or MediaCodec.BUFFER_FLAG_KEY_FRAME
+                }
+                if (PacketFlags.has(flags, PacketFlags.END_OF_STREAM)) {
+                    codecFlags = codecFlags or MediaCodec.BUFFER_FLAG_END_OF_STREAM
+                }
+                decoder.queueInputBuffer(inputIndex, 0, data.size, ptsUs, codecFlags)
+            }
+        } catch (e: Exception) {
+            if (running.get()) {
+                Log.w(TAG, "Decoder input error: ${e.message}")
             }
         }
     }
 
-    private fun drainOutput(decoder: MediaCodec) {
-        while (true) {
-            val outputIndex = decoder.dequeueOutputBuffer(bufferInfo, 0L)
-            when {
-                outputIndex >= 0 -> decoder.releaseOutputBuffer(outputIndex, true)
-                outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                    Log.d(TAG, "Output format changed: ${decoder.outputFormat}")
+    private fun startRenderLoop(decoder: MediaCodec) {
+        val thread = Thread({
+            val info = MediaCodec.BufferInfo()
+            while (running.get() && codec === decoder) {
+                try {
+                    val outIndex = decoder.dequeueOutputBuffer(info, OUTPUT_TIMEOUT_US)
+                    when {
+                        outIndex >= 0 -> decoder.releaseOutputBuffer(outIndex, true)
+                        outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                            Log.d(TAG, "Output format changed: ${decoder.outputFormat}")
+                        }
+                    }
+                } catch (e: Exception) {
+                    if (running.get()) {
+                        Log.w(TAG, "Render loop stopped: ${e.message}")
+                    }
+                    break
                 }
-                else -> break
             }
-        }
+        }, "MamerCast-TV-Render")
+        thread.priority = Thread.MAX_PRIORITY
+        thread.start()
+        renderThread = thread
     }
 
     override fun release() {
-        synchronized(lock) {
+        synchronized(lifecycleLock) {
             releaseInternal()
         }
     }
 
     private fun releaseInternal() {
-        val decoder = codec ?: return
+        running.set(false)
+        val decoder = codec
         codec = null
-        runCatching { decoder.stop() }
-        runCatching { decoder.release() }
+        renderThread?.interrupt()
+        renderThread?.let { runCatching { it.join(150L) } }
+        renderThread = null
+        if (decoder != null) {
+            runCatching { decoder.stop() }
+            runCatching { decoder.release() }
+        }
     }
 
     companion object {
         private const val TAG = "MediaCodecVideoDecoder"
-        private const val INPUT_TIMEOUT_US = 10_000L
+        private const val INPUT_TIMEOUT_US = 8_000L
+        private const val OUTPUT_TIMEOUT_US = 16_000L
     }
 }

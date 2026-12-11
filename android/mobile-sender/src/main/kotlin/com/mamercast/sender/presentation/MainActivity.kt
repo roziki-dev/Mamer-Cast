@@ -152,6 +152,11 @@ class MainActivity : AppCompatActivity() {
             PackageManager.PERMISSION_GRANTED
         ) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else if (settingsRepository.load().isAudioEnabled &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
 
         lifecycleScope.launch {
@@ -333,6 +338,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun requestCastTo(tv: DiscoveredTv) {
+        if (pendingTarget != null) return
+        if (CastSessionController.state.value is CastState.Streaming ||
+            CastSessionController.state.value is CastState.Connecting
+        ) {
+            return
+        }
         pendingTarget = tv
         val projectionManager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         projectionLauncher.launch(projectionManager.createScreenCaptureIntent())

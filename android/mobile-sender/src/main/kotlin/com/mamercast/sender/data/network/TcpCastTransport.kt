@@ -36,25 +36,35 @@ class TcpCastTransport(
     private var writerJob: Job? = null
     private var readerJob: Job? = null
     private var pingJob: Job? = null
+    private var monitorJob: Job? = null
 
     private val frameQueue = ArrayBlockingQueue<MamerPacket>(MAX_QUEUED_FRAMES)
     @Volatile
     private var closed = false
+    @Volatile
+    private var waitingForKeyframe = false
+    @Volatile
+    private var lastKeyframeRequestMs = 0L
+    @Volatile
+    private var lastRttMs: Long? = null
 
     override fun connect(host: String, port: Int, listener: CastTransportListener) {
         this.listener = listener
         closed = false
+        waitingForKeyframe = false
 
         val socket = Socket()
+        socket.sendBufferSize = 256 * 1024
+        socket.receiveBufferSize = 64 * 1024
         socket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
-        val ch = PacketChannel(socket, readBufferBytes = 32 * 1024, writeBufferBytes = 128 * 1024)
+        val ch = PacketChannel(socket, readBufferBytes = 32 * 1024, writeBufferBytes = 256 * 1024)
         channel = ch
 
         val hello = HelloPayload(
             platform = "android",
             deviceName = deviceName.ifBlank { Build.MODEL.orEmpty().ifBlank { "Android" } },
             capabilities = Capabilities(
-                videoCodecs = listOf(ProtocolConstants.CODEC_H264),
+                videoCodecs = listOf(ProtocolConstants.CODEC_H264, ProtocolConstants.CODEC_HEVC),
                 audio = false,
             ),
         )
@@ -80,9 +90,11 @@ class TcpCastTransport(
                         when (ctrl.action) {
                             ControlPayload.ACTION_PONG -> {
                                 val sentTs = ctrl.ts ?: continue
-                                listener.onRttMeasured((System.currentTimeMillis() - sentTs).coerceAtLeast(0L))
+                                val rtt = (System.currentTimeMillis() - sentTs).coerceAtLeast(0L)
+                                lastRttMs = rtt
+                                listener.onRttMeasured(rtt)
                             }
-                            ControlPayload.ACTION_REQUEST_KEYFRAME -> listener.onKeyframeRequested()
+                            ControlPayload.ACTION_REQUEST_KEYFRAME -> requestKeyframeThrottled()
                             ControlPayload.ACTION_STOP -> {
                                 handleDisconnect("Stopped by TV")
                                 break
@@ -102,10 +114,20 @@ class TcpCastTransport(
                 runCatching { ch.writeJson(PacketType.CONTROL, ControlPayload.ping()) }
             }
         }
+
+        monitorJob = scope.launch(Dispatchers.IO) {
+            while (isActive && !closed) {
+                delay(500L)
+                val ratio = frameQueue.size.toFloat() / MAX_QUEUED_FRAMES.toFloat()
+                listener.onNetworkPressure(ratio, lastRttMs)
+            }
+        }
     }
 
     override fun sendVideoConfig(config: VideoConfigPayload) {
         if (closed) return
+        waitingForKeyframe = false
+        frameQueue.clear()
         runCatching { channel?.writeJson(PacketType.VIDEO_CONFIG, config) }
     }
 
@@ -123,18 +145,36 @@ class TcpCastTransport(
             return
         }
 
+        val isKeyframe = PacketFlags.has(flags, PacketFlags.KEYFRAME)
+
+        // After dropping stale frames, wait cleanly for the next IDR so the TV decoder never sees broken P-frames
+        if (waitingForKeyframe) {
+            if (!isKeyframe) return
+            waitingForKeyframe = false
+        }
+
         if (!frameQueue.offer(packet)) {
             if (dropStaleFrames) {
+                // Keep queue fresh without stalling for 2s waiting on a MediaTek keyframe
                 frameQueue.clear()
-                if (PacketFlags.has(flags, PacketFlags.KEYFRAME)) {
+                if (isKeyframe) {
                     frameQueue.offer(packet)
                 } else {
-                    listener?.onKeyframeRequested()
+                    requestKeyframeThrottled()
+                    frameQueue.offer(packet)
                 }
             } else {
                 frameQueue.poll()
                 frameQueue.offer(packet)
             }
+        }
+    }
+
+    private fun requestKeyframeThrottled() {
+        val now = System.currentTimeMillis()
+        if (now - lastKeyframeRequestMs >= KEYFRAME_REQUEST_COOLDOWN_MS) {
+            lastKeyframeRequestMs = now
+            listener?.onKeyframeRequested()
         }
     }
 
@@ -147,6 +187,7 @@ class TcpCastTransport(
         writerJob?.cancel()
         readerJob?.cancel()
         pingJob?.cancel()
+        monitorJob?.cancel()
         frameQueue.clear()
         channel?.close()
         channel = null
@@ -162,6 +203,7 @@ class TcpCastTransport(
     companion object {
         private const val TAG = "TcpCastTransport"
         private const val CONNECT_TIMEOUT_MS = 5_000
-        private const val MAX_QUEUED_FRAMES = 3
+        private const val MAX_QUEUED_FRAMES = 30
+        private const val KEYFRAME_REQUEST_COOLDOWN_MS = 1_500L
     }
 }

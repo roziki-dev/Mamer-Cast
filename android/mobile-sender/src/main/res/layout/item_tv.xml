@@ -45,7 +45,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:textColor="#94A3B8"
+            android:textColor="#B2BEC3"
             android:textSize="12sp"
             android:fontFamily="@font/jetbrains_mono" />
     </LinearLayout>
@@ -59,7 +59,7 @@
         android:paddingHorizontal="10dp"
         android:paddingVertical="4dp"
         android:text="Ready"
-        android:textColor="#34D399"
+        android:textColor="#00B894"
         android:textSize="11sp"
         android:textStyle="bold" />
 

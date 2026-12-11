@@ -6,6 +6,7 @@ import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
+import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.media.projection.MediaProjection
 import android.os.Build
@@ -20,6 +21,7 @@ import com.mamercast.protocol.PacketFlags
 import com.mamercast.protocol.ProtocolConstants
 import com.mamercast.protocol.VideoConfigPayload
 import com.mamercast.sender.domain.model.CastSettings
+import com.mamercast.sender.domain.model.VideoCodecOption
 import com.mamercast.sender.domain.port.VideoEncoderListener
 import com.mamercast.sender.domain.port.VideoFrameEncoder
 
@@ -122,12 +124,21 @@ class MediaProjectionVideoEncoder(
         currentWidth = width
         currentHeight = height
 
-        val format = MediaFormat.createVideoFormat(ProtocolConstants.MIME_H264, width, height).apply {
+        val activeCodec = resolveActiveCodec(settings.videoCodec)
+        val mime = activeCodec.mimeType
+
+        val format = MediaFormat.createVideoFormat(mime, width, height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, settings.bitrateBps)
             setInteger(MediaFormat.KEY_FRAME_RATE, settings.fps)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, settings.iFrameIntervalSec)
             setInteger(MediaFormat.KEY_PRIORITY, 0)
+            setInteger(MediaFormat.KEY_OPERATING_RATE, settings.fps)
+            setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 100_000L) // Keep TV decoder pipeline warm
+            setInteger(
+                MediaFormat.KEY_BITRATE_MODE,
+                MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR,
+            )
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
             }
@@ -136,7 +147,7 @@ class MediaProjectionVideoEncoder(
             }
         }
 
-        val encoder = MediaCodec.createEncoderByType(ProtocolConstants.MIME_H264)
+        val encoder = MediaCodec.createEncoderByType(mime)
         encoder.setCallback(
             object : MediaCodec.Callback() {
                 override fun onInputBufferAvailable(codec: MediaCodec, index: Int) = Unit
@@ -181,7 +192,14 @@ class MediaProjectionVideoEncoder(
             handler,
         )
 
-        encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        try {
+            encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        } catch (_: Exception) {
+            // Fallback if device encoder rejects CBR or operating rate
+            format.removeKey(MediaFormat.KEY_BITRATE_MODE)
+            format.removeKey(MediaFormat.KEY_OPERATING_RATE)
+            encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        }
         val surface = encoder.createInputSurface()
         encoder.start()
 
@@ -190,7 +208,7 @@ class MediaProjectionVideoEncoder(
 
         listener?.onVideoConfigChanged(
             VideoConfigPayload(
-                codec = ProtocolConstants.CODEC_H264,
+                codec = activeCodec.protocolCodec,
                 width = width,
                 height = height,
                 rotation = 0,
@@ -198,6 +216,7 @@ class MediaProjectionVideoEncoder(
                 bitrate = settings.bitrateBps,
             ),
         )
+        Log.i(TAG, "Encoder active: ${activeCodec.shortLabel} (${mime}) ${width}x${height} @ ${settings.fps}fps")
 
         virtualDisplay = mediaProjection.createVirtualDisplay(
             "MamerCastDisplay",
@@ -209,6 +228,17 @@ class MediaProjectionVideoEncoder(
             null,
             handler,
         )
+    }
+
+    override fun updateBitrate(bitrateBps: Int) {
+        val encoder = codec ?: return
+        runCatching {
+            val params = Bundle().apply {
+                putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, bitrateBps)
+            }
+            encoder.setParameters(params)
+            Log.d(TAG, "Adaptive bitrate -> ${bitrateBps / 1000} kbps")
+        }
     }
 
     override fun requestKeyFrame() {
@@ -245,5 +275,30 @@ class MediaProjectionVideoEncoder(
 
     companion object {
         private const val TAG = "MediaProjectionEncoder"
+
+        private fun resolveActiveCodec(preferred: VideoCodecOption): VideoCodecOption {
+            if (preferred != VideoCodecOption.HEVC) return VideoCodecOption.H264
+            return if (hasHardwareHevcEncoder()) VideoCodecOption.HEVC else {
+                Log.w(TAG, "No hardware HEVC encoder found; falling back to H.264")
+                VideoCodecOption.H264
+            }
+        }
+
+        private fun hasHardwareHevcEncoder(): Boolean {
+            return runCatching {
+                val list = MediaCodecList(MediaCodecList.REGULAR_CODECS)
+                list.codecInfos.any { info ->
+                    if (!info.isEncoder) return@any false
+                    val supportsHevc = info.supportedTypes.any { it.equals(ProtocolConstants.MIME_HEVC, true) }
+                    if (!supportsHevc) return@any false
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        info.isHardwareAccelerated
+                    } else {
+                        val name = info.name.lowercase()
+                        !name.startsWith("omx.google.") && !name.startsWith("c2.android.")
+                    }
+                }
+            }.getOrDefault(false)
+        }
     }
 }

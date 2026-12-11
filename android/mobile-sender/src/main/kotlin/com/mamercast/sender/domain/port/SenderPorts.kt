@@ -12,6 +12,7 @@ interface TvDiscoverySource {
 
 interface CastTransportListener {
     fun onRttMeasured(rttMs: Long)
+    fun onNetworkPressure(queueRatio: Float, rttMs: Long?)
     fun onKeyframeRequested()
     fun onDisconnected(reason: String)
 }
@@ -31,6 +32,7 @@ interface VideoEncoderListener {
 
 interface VideoFrameEncoder {
     fun start(sourceWidth: Int, sourceHeight: Int, listener: VideoEncoderListener)
+    fun updateBitrate(bitrateBps: Int)
     fun requestKeyFrame()
     fun stop()
 }

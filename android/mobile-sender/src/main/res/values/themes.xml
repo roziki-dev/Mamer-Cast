@@ -3,7 +3,7 @@
     <style name="Theme.MamerCast.Mobile" parent="Theme.Material3.Dark.NoActionBar">
         <item name="android:fontFamily">@font/plus_jakarta_sans</item>
         <item name="fontFamily">@font/plus_jakarta_sans</item>
-        <item name="android:statusBarColor">#060913</item>
-        <item name="android:navigationBarColor">#060913</item>
+        <item name="android:statusBarColor">#1E2326</item>
+        <item name="android:navigationBarColor">#171B1D</item>
     </style>
 </resources>

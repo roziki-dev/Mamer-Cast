@@ -3,9 +3,6 @@ package com.mamercast.tv.presentation
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
-import android.view.Gravity
-import android.view.SurfaceHolder
-import android.view.SurfaceView
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -21,11 +18,11 @@ import com.mamercast.tv.domain.model.TvSettings
 import com.mamercast.tv.domain.port.TvSettingsRepository
 import com.mamercast.tv.service.CastReceiverService
 import kotlinx.coroutines.launch
+import org.webrtc.SurfaceViewRenderer
 
-class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
+class MainActivity : AppCompatActivity() {
 
-    private lateinit var rootContainer: FrameLayout
-    private lateinit var surfaceView: SurfaceView
+    private lateinit var videoRenderer: SurfaceViewRenderer
     private lateinit var standbyOverlay: View
     private lateinit var qrContainer: FrameLayout
     private lateinit var ivQrCode: ImageView
@@ -38,17 +35,13 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
 
     private lateinit var settingsRepository: TvSettingsRepository
     private var tvSettings = TvSettings()
-
-    private var lastAppliedW = 0
-    private var lastAppliedH = 0
     private var lastQrPayload: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        rootContainer = findViewById(R.id.rootContainer)
-        surfaceView = findViewById(R.id.videoSurfaceView)
+        videoRenderer = findViewById(R.id.videoSurfaceView)
         standbyOverlay = findViewById(R.id.standbyOverlay)
         qrContainer = findViewById(R.id.qrContainer)
         ivQrCode = findViewById(R.id.ivQrCode)
@@ -75,12 +68,11 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
             renderToggles()
         }
 
-        surfaceView.holder.addCallback(this)
-
         val startIntent = Intent(this, CastReceiverService::class.java).apply {
             action = CastReceiverService.ACTION_START
         }
         ContextCompat.startForegroundService(this, startIntent)
+        CastReceiverService.attachRenderer(videoRenderer)
 
         lifecycleScope.launch {
             CastReceiverService.state.collect { render(it) }
@@ -99,21 +91,12 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
 
     override fun onDestroy() {
         CastReceiverService.isActivityForeground = false
-        CastReceiverService.detachSurface()
+        CastReceiverService.detachRenderer(videoRenderer)
+        runCatching { videoRenderer.release() }
         if (!isChangingConfigurations && !tvSettings.runInBackground) {
             stopService(Intent(this, CastReceiverService::class.java))
         }
         super.onDestroy()
-    }
-
-    override fun surfaceCreated(holder: SurfaceHolder) {
-        CastReceiverService.attachSurface(holder.surface)
-    }
-
-    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
-
-    override fun surfaceDestroyed(holder: SurfaceHolder) {
-        CastReceiverService.detachSurface()
     }
 
     private fun renderToggles() {
@@ -132,14 +115,12 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private fun applyToggleStyle(view: TextView, label: String, enabled: Boolean) {
         view.text = "$label: ${if (enabled) "ON" else "OFF"}"
         view.setBackgroundResource(if (enabled) R.drawable.bg_tv_toggle_on else R.drawable.bg_tv_toggle_off)
-        view.setTextColor(if (enabled) Color.parseColor("#34D399") else Color.parseColor("#94A3B8"))
+        view.setTextColor(if (enabled) Color.parseColor("#00B894") else Color.parseColor("#B2BEC3"))
     }
 
     private fun render(state: ReceiverState) {
         when (state) {
             is ReceiverState.Standby -> {
-                lastAppliedW = 0
-                lastAppliedH = 0
                 standbyOverlay.visibility = View.VISIBLE
                 hudOverlay.visibility = View.GONE
                 tvDeviceName.text = state.deviceName
@@ -164,32 +145,8 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
                     ""
                 }
                 val fps = if (state.fps > 0) " • ${state.fps}fps" else ""
-                hudOverlay.text = "${state.senderLabel}$res$fps"
-
-                if (state.videoWidth != lastAppliedW || state.videoHeight != lastAppliedH) {
-                    lastAppliedW = state.videoWidth
-                    lastAppliedH = state.videoHeight
-                    updateSurfaceAspectRatio(state.videoWidth, state.videoHeight)
-                }
+                hudOverlay.text = "WebRTC • ${state.senderLabel}$res$fps"
             }
         }
-    }
-
-    private fun updateSurfaceAspectRatio(videoWidth: Int, videoHeight: Int) {
-        if (videoWidth <= 0 || videoHeight <= 0) return
-        val containerW = rootContainer.width
-        val containerH = rootContainer.height
-        if (containerW <= 0 || containerH <= 0) return
-
-        val videoAspect = videoWidth.toFloat() / videoHeight.toFloat()
-        val containerAspect = containerW.toFloat() / containerH.toFloat()
-
-        val (targetW, targetH) = if (videoAspect > containerAspect) {
-            containerW to (containerW / videoAspect).toInt()
-        } else {
-            (containerH * videoAspect).toInt() to containerH
-        }
-
-        surfaceView.layoutParams = FrameLayout.LayoutParams(targetW, targetH, Gravity.CENTER)
     }
 }

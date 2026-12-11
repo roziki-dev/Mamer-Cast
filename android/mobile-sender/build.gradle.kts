@@ -41,4 +41,5 @@ dependencies {
     implementation(libs.androidx.recyclerview)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.zxing.android.embedded)
+    implementation(libs.webrtc)
 }

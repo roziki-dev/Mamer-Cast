@@ -1,8 +1,8 @@
 # Mamer Cast
 
-Low-latency local network (LAN) screen casting from **Android** (and upcoming **iOS**) to **Android TV**.
+Low-latency local network (LAN) screen & audio casting from **Android** (and upcoming **iOS**) to **Android TV**.
 
-Built with **Clean Architecture** (`presentation → domain ← data`), hardware-accelerated `MediaCodec` H.264 streaming, zero cloud dependency, and a cohesive **Spatial Dark** UI across phone and TV.
+Built with **Clean Architecture** (`presentation → domain ← data`), **WebRTC over LAN** (hardware H.264 video + internal app audio via `AudioPlaybackCapture` over WebRTC DataChannel), zero cloud dependency, and a cohesive **Flat UI American Palette** theme across phone and TV.
 
 ---
 
@@ -20,18 +20,16 @@ Built with **Clean Architecture** (`presentation → domain ← data`), hardware
 ## Key Features (Phase 1 — Implemented & Device-Verified)
 
 ### Mamer Cast (Android Phone)
-- **2-Way Connection:** Automatic LAN discovery via mDNS (`_mamercast._tcp.`) + **Scan TV QR Code**.
+- **WebRTC over LAN (Video + Internal Audio):** Hardware H.264 video with `MAINTAIN_FRAMERATE` + Google Congestion Control over local UDP (no internet/STUN/TURN) plus internal app/game audio (`AudioPlaybackCapture`, Android 10+) streamed via WebRTC DataChannel.
+- **2-Way Connection:** Automatic LAN discovery via mDNS (`_mamercast._tcp.`) + **Scan TV QR Code**, with double-tap protection and disabled connected TV list state.
 - **Quick Settings Tile:** Start casting to your last connected TV or stop an active session directly from the Android status bar.
-- **Full Screen & Single App Capture:** Supports entire screen capture on Android 8+ and native single-app isolation on Android 14+.
-- **Auto-Rotation (Portrait ↔ Landscape):** Automatically reconfigures encoder & `VirtualDisplay` on orientation change (`DisplayManager.DisplayListener` + Android 14 `onCapturedContentResize`) for full-screen landscape playback on TV.
-- **Cast Settings Screen:** Persistent configuration for Resolution (`480p` / `720p` / `1080p`), Frame Rate (`30` / `60 fps`), Bitrate (`1–12 Mbps`), Keyframe Interval (`1s` / `2s` / `4s`), Low-Latency Frame Drop, and Device Display Name.
-- **Spatial Dark UI:** Bundled offline Google Fonts (**Plus Jakarta Sans** + **JetBrains Mono**), live RTT telemetry, pulsing scan/live indicators, error feedback, and disabled connected TV list items.
+- **Full Screen & Single App Capture + Auto-Rotation:** Supports entire screen capture (Android 8+) and native single-app isolation (Android 14+), recreating `VirtualDisplay` cleanly on Portrait ↔ Landscape rotation.
+- **Cast Settings & Gaming Anti-Kill:** Persistent settings for Resolution (`480p`/`720p`/`1080p`), Frame Rate (`30`/`60 fps`), Bitrate (`1–12 Mbps`), Audio Output Mode (`Off` / `TV Only` / `Phone + TV`), Battery Optimization exemption, and OEM-aware background guidance (Xiaomi/MIUI, Samsung, OPPO/Realme/OnePlus, Vivo).
+- **Flat UI American Palette:** Bundled offline Google Fonts (**Plus Jakarta Sans** + **JetBrains Mono**), sticky brand header with full-page landscape scroll, live RTT telemetry, and pulsing scan/live indicators.
 
 ### Mamer Cast Hub (Android TV)
-- **Zero-Copy Hardware Decode:** Decodes H.264 Annex-B via `MediaCodec` (`KEY_LOW_LATENCY`, realtime priority) directly onto `SurfaceView` with automatic aspect-ratio scaling.
-- **Background Cast Listener:** `CastReceiverService` keeps TCP + mDNS active even when the UI is closed, automatically bringing **Mamer Cast Hub** to the foreground and requesting an immediate IDR keyframe when a phone connects.
-- **Auto-Start on Boot:** `BootCompletedReceiver` starts the listener automatically after TV reboot.
-- **Remote-Friendly Standby Screen:** Displays QR Code + IP:Port, live FPS/resolution HUD during casting, and D-Pad focusable toggles for **Auto-start** and **Background Cast**.
+- **WebRTC Hardware Decode & Low-Latency Audio:** Decodes hardware H.264 via WebRTC `SurfaceViewRenderer` (`SCALE_ASPECT_FIT`, centered) and plays internal audio via low-latency `AudioTrack`.
+- **Background Cast Listener & Boot Auto-Start:** `CastReceiverService` keeps mDNS + signaling active even when closed (auto-opening UI on incoming cast), plus `BootCompletedReceiver` and D-Pad focusable toggles (**Auto-start** & **Background Cast**).
 
 ---
 
