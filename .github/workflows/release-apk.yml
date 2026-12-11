@@ -1,0 +1,81 @@
+name: Build & Release APKs
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version tag (e.g. v0.1.0)'
+        required: false
+        default: 'v0.1.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+
+      - name: Resolve version
+        id: meta
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="${{ github.event.inputs.version || 'v0.1.0' }}"
+          fi
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Make gradlew executable
+        run: chmod +x android/gradlew
+
+      - name: Run core-protocol unit tests
+        working-directory: android
+        run: ./gradlew :core-protocol:test
+
+      - name: Build Mobile & TV APKs
+        working-directory: android
+        run: |
+          ./gradlew :mobile-sender:assembleDebug :tv-receiver:assembleDebug \
+            -PappVersion="${{ steps.meta.outputs.version }}"
+
+      - name: Collect APKs
+        run: |
+          mkdir -p release-apks
+          cp android/mobile-sender/build/outputs/apk/debug/*.apk release-apks/
+          cp android/tv-receiver/build/outputs/apk/debug/*.apk release-apks/
+          ls -lh release-apks/
+
+      - name: Upload workflow APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: MamerCast-APKs-${{ steps.meta.outputs.tag }}
+          path: release-apks/*.apk
+
+      - name: Publish GitHub Release with APKs
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Mamer Cast ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          files: release-apks/*.apk

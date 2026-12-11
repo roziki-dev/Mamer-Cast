@@ -11,8 +11,8 @@ android {
         applicationId = "com.mamercast.sender"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 1
+        versionName = (project.findProperty("appVersion") as String?)?.removePrefix("v") ?: "0.1.0"
         base.archivesName.set("MamerCast-Mobile-v$versionName")
     }
 

@@ -77,6 +77,15 @@ adb -s <TV_SERIAL> install -r android/tv-receiver/build/outputs/apk/debug/MamerC
 adb -s <PHONE_SERIAL> install -r android/mobile-sender/build/outputs/apk/debug/MamerCast-Mobile-v0.1.0-debug.apk
 ```
 
+### Automated APK Releases (GitHub Actions)
+
+Pushing a version tag (`v*`) automatically runs unit tests, builds both APKs with that version name, and attaches them to a GitHub Release:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
 ---
 
 ## Roadmap
