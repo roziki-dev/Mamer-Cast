@@ -148,13 +148,22 @@ Sent before the first `VIDEO_FRAME` and whenever resolution, orientation, or cod
 - Raw AAC/Opus packet sharing the same monotonic `pts_us` clock base as `VIDEO_FRAME` so the Receiver can synchronize playback.
 
 ### `0x06` `CONTROL` (JSON)
+Used for heartbeat/RTT measurement, session teardown, and **WebRTC LAN signaling** (exchanging SDP Offer/Answer and local ICE candidates over TCP without external STUN/TURN servers):
+
 ```json
 { "action": "PING", "ts": 1733900000000 }
 { "action": "PONG", "ts": 1733900000000 }
+{ "action": "WEBRTC_OFFER", "sdp": "v=0\r\n..." }
+{ "action": "WEBRTC_ANSWER", "sdp": "v=0\r\n..." }
+{ "action": "WEBRTC_ICE", "sdpMid": "0", "sdpMLineIndex": 0, "candidate": "candidate:..." }
 { "action": "REQUEST_KEYFRAME" }
 { "action": "ROTATION_CHANGED", "rotation": 90, "width": 1920, "height": 1080 }
 { "action": "STOP", "reason": "user_stopped" }
 ```
+
+### WebRTC Media & DataChannel (`v0.2.0+`)
+- **Video Track:** Negotiated via `WEBRTC_OFFER` / `WEBRTC_ANSWER` with H.264 prioritized first in `m=video`.
+- **Internal Audio DataChannel (`mamercast-audio`):** Unordered, `maxRetransmits = 0` binary DataChannel carrying 10ms frames (960 bytes) of 48kHz mono PCM16 audio captured via Android 10+ `AudioPlaybackCapture`.
 
 ---
 
