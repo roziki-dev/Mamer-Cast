@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+while read local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "ERROR: Direct pushes to 'main' are blocked by .githooks/pre-push."
+    echo "Push to 'develop' or a feature branch and merge via Pull Request."
+    exit 1
+  fi
+done

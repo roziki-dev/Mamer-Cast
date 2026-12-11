@@ -1,0 +1,7 @@
+#!/usr/bin/env sh
+branch="$(git rev-parse --abbrev-ref HEAD)"
+if [ "$branch" = "main" ]; then
+  echo "ERROR: Direct commits to 'main' are blocked by .githooks/pre-commit."
+  echo "Switch to 'develop' or a feature branch (e.g. git checkout -b feat/my-change)."
+  exit 1
+fi
