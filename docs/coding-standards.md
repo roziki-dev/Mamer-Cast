@@ -48,3 +48,12 @@ presentation  ──▶  domain  ◀──  data
 
 - `core-protocol` must have unit tests covering binary framing round-trips, flags, EOF handling, and malformed/oversized payload rejection.
 - Domain helpers (e.g., resolution alignment, stream quality presets) must be pure functions covered by unit tests.
+
+---
+
+## 5. Git Branching Workflow
+
+- **`main`:** Production / release-only branch. **Never commit or push directly to `main`.** Changes enter `main` only via PR / merge from `develop` or release branches.
+- **`develop`:** Primary integration branch for ongoing development.
+- **`feat/<name>`, `fix/<name>`, `docs/<name>`:** Short-lived feature/fix branches created from `develop` and merged back into `develop`.
+- **Release tags (`vX.Y.Z`):** Tagged on `main` after merging `develop` to trigger GitHub Actions APK release builds.
