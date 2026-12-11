@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MamerCast.Mobile" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:fontFamily">@font/plus_jakarta_sans</item>
+        <item name="fontFamily">@font/plus_jakarta_sans</item>
+        <item name="android:statusBarColor">#060913</item>
+        <item name="android:navigationBarColor">#060913</item>
+    </style>
+</resources>

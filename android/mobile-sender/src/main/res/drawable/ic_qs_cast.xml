@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="252"
+    android:viewportHeight="252">
+
+    <!-- Monochrome Quick Settings Tile icon based on Icon Cast.svg -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M56,95 L122,95 A31,31 0 0,1 122,157 L56,157 A31,31 0 0,1 56,95 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M162,102 C170,111 174,118 174,126 C174,134 170,141 162,150"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="14" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M185,84 C198,98 205,112 205,126 C205,140 198,154 185,168"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="14" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M208,66 C225,85 235,105 235,126 C235,147 225,167 208,186"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="14" />
+</vector>

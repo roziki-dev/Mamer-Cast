@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group
+        android:scaleX="0.2857"
+        android:scaleY="0.2857"
+        android:translateX="18"
+        android:translateY="18">
+
+        <!-- Electric Indigo Cast Beam Wedge (TV Receiver Identity) -->
+        <path
+            android:fillColor="#818CF8"
+            android:pathData="M121.267,126.123 L138.936,17.5783 C164.342,21.669 187.472,34.6202 204.264,54.1572 C221.056,73.6943 230.436,98.568 230.756,124.41 C231.077,150.252 222.318,175.409 206.018,195.464 C189.717,215.519 166.918,229.189 141.623,234.073 L121.267,126.123 Z" />
+
+        <!-- Lavender White Receiver Pill with Midnight Indigo Cutout Stroke -->
+        <path
+            android:fillColor="#EEF2FF"
+            android:pathData="M74.5,97 L126.032,97 A28.5,28.5 0 0,1 126.032,154 L74.5,154 A28.5,28.5 0 0,1 74.5,97 Z"
+            android:strokeColor="#0D0F24"
+            android:strokeWidth="14" />
+
+        <!-- Electric Cyan Live Dot (Distinguishes TV from Mobile) -->
+        <path
+            android:fillColor="#38BDF8"
+            android:pathData="M61.9032,126.073 C61.9032,120.697 66.2612,116.339 71.6371,116.339 C77.013,116.339 81.371,120.697 81.371,126.073 C81.371,131.448 77.013,135.806 71.6371,135.806 C66.2612,135.806 61.9032,131.448 61.9032,126.073 Z" />
+
+        <!-- 3 Signal Bars Inside Pill -->
+        <path
+            android:fillColor="#0D0F24"
+            android:pathData="M93,118 h40 v4 h-40 z" />
+        <path
+            android:fillColor="#0D0F24"
+            android:pathData="M98,124 h38 v4 h-38 z" />
+        <path
+            android:fillColor="#0D0F24"
+            android:pathData="M93,130 h40 v4 h-40 z" />
+
+        <!-- 3 Concentric Cast Waves -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M173.805,110.388 C177.521,114.816 179.558,120.412 179.558,126.193 C179.558,131.973 177.521,137.569 173.805,141.998"
+            android:strokeColor="#0D0F24"
+            android:strokeLineCap="round"
+            android:strokeWidth="6" />
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M185.701,100.406 C191.764,107.631 195.087,116.761 195.087,126.193 C195.087,135.624 191.764,144.755 185.701,151.98"
+            android:strokeColor="#0D0F24"
+            android:strokeLineCap="round"
+            android:strokeWidth="6" />
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M197.597,90.4236 C206.007,100.446 210.616,113.11 210.616,126.193 C210.616,139.275 206.007,151.94 197.597,161.962"
+            android:strokeColor="#0D0F24"
+            android:strokeLineCap="round"
+            android:strokeWidth="6" />
+    </group>
+</vector>
