@@ -13,7 +13,25 @@ This document is the single source of truth for communication between MamerCast 
   - `audio=aac` — Comma-separated audio codecs supported (reserved for Phase 3)
   - `w=<int>` / `h=<int>` — TV display resolution hint (e.g. `1920` / `1080`)
 
-Fallback discovery: Receiver displays its local IPv4 address + port (and optional QR code) on the standby screen for networks where mDNS/multicast is restricted.
+Fallback discovery: Receiver displays a scannable **QR Code** and its local IPv4 address + port on the standby screen for networks where mDNS/multicast is restricted.
+
+### 1.1 QR Code Pairing URI
+
+Both Android and iOS senders parse the following URI format encoded into the Receiver's standby QR code:
+
+```text
+mamercast://connect?host=<ipv4_or_hostname>&port=<port>&name=<url_encoded_tv_name>
+```
+
+Example:
+```text
+mamercast://connect?host=192.168.18.31&port=19500&name=MamerCast-Smart_TV
+```
+
+Validation rules:
+- `scheme` must be `mamercast` and authority/host must be `connect`.
+- `host` must be non-empty and `port` must be an integer in `1..65535`.
+- `name` is optional (defaults to `host`).
 
 ---
 
